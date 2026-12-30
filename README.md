@@ -11,8 +11,11 @@
 
 ```bash
 git clone https://github.com/fatoncn/foreman.git ~/foreman
-ln -s ~/foreman/foreman-orca ~/.agents/skills/foreman-orca   # Claude Code 链到 ~/.claude/skills/，Codex 链到 ~/.codex/skills/
+mkdir -p ~/.agents/skills
+ln -s ~/foreman/foreman-orca ~/.agents/skills/   # Claude Code 换成 ~/.claude/skills，Codex 换成 ~/.codex/skills
 ```
+
+报 `File exists` 说明以前装过：核对那个旧链接指向哪，确认不要了再删掉重链。
 
 出简报的脚本需要 Python 3.9 及以上，只用标准库。
 
