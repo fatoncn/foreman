@@ -3,7 +3,7 @@
 给来改 skill 的 agent。用 skill 干活的不用读这份，读 `foreman-orca/SKILL.md`。
 
 - `foreman-orca/`：在用的，改动都落在这里。
-- `foreman/`：旧版，停止维护。不修、不同步，用户点名才改。
+- `foreman/`：旧版，停止维护。不修、不同步，用户点名才改。它的自测 `foreman/scripts/selftest.sh` 要在登录过 `codex` 的机器上跑，CI 不跑。
 
 ## 怎么改
 
