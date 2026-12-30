@@ -2,7 +2,7 @@
 name: foreman-orca
 description: 在 Orca 里当编排者时使用，是对 Orca 自带 orchestration skill 的补充：拆解与写要求、六个角色的契约、验收与复审处置、收口与报可合。用户要你在 Orca 里派 worker 干活、验收 worker 的产出、把 PR 跟到可合并时使用；被要求先读某份角色契约的 worker 也读它。不在 Orca 里，或用户要求亲自做、不派发时不用。
 metadata:
-  version: "1.1.0"
+  version: "1.1.1"
 ---
 
 # foreman-orca
@@ -32,9 +32,9 @@ Orca 自带的 `orchestration` skill 管「怎么派」：起 worker、续跑、
 
 ## 反馈
 
-发现本 skill 自身的问题（与 Orca 实际行为不符、流程走不通、说法自相矛盾），到 [fatoncn/skills](https://github.com/fatoncn/skills/issues) 提 issue：
+发现本 skill 自身的问题（与 Orca 实际行为不符、流程走不通、说法自相矛盾），到 [fatoncn/foreman](https://github.com/fatoncn/foreman/issues) 提 issue：
 
-- 先用 `gh issue list --repo fatoncn/skills --state all --search "<关键词>"` 查重，已有同类的在原 issue 下补充。
+- 先用 `gh issue list --repo fatoncn/foreman --state all --search "<关键词>"` 查重（2026-12-30 以前的在 `fatoncn/skills`），已有同类的在原 issue 下补充。
 - 写明版本（本文件的 `metadata.version`）、Orca 版本、执行的命令、现象与报错原文、复现步骤；去掉密钥和与问题无关的项目内容。
 - 发 issue 或评论前，先把草稿给用户确认；`gh` 不可用时，把草稿和链接交给用户。
 

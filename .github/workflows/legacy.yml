@@ -1,0 +1,18 @@
+name: legacy
+# 旧版停止维护，只在有人改到它时跑它自己的自测
+on:
+  push:
+    branches: [main]
+    paths: ['foreman/**']
+  pull_request:
+    paths: ['foreman/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  selftest:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash foreman/scripts/selftest.sh
