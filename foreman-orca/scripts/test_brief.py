@@ -47,7 +47,7 @@ def run(text, code=CODE, suffix='', now=NOW):
 # 规则原句 → brief.py 里对应的检查。原句不在了，说明规则改过：先核对那条检查，两边一致后再更新这里的原句
 SOURCES = {
     'orchestrate.md': {
-        '调研（按需）→ 实现（做完自己推并开 draft PR）→ **你验收这一轮**（越界核查 → 机械检查 → 看改动）→ 小验收（有可见面时）→ 复审 ↔ 返工（第 2 轮复审起默认并跑减法复审）→ 额外审查（项目规则或用户要求时才做）→ 大验收（四种情况才做）→ 收口':
+        '调研（按需）→ 实现（做完自己推并开 draft PR）→ **你验收这一轮**（越界核查 → 机械检查 → 看改动）→ 小验收（有可见面时）→ 复审 ↔ 返工（第 2 轮复审起默认并跑减法复审）→ 大验收（四种情况才做）→ 收口':
             'ROWS 的行名和先后',
         '需求或方案变了、或者要加新行为的': '「减法复审没做」提醒里扣掉的轮数（extra）',
         '第 2 轮复审起，默认同时派一个减法复审': '「减法复审没做」提醒，从第 2 轮算起',
@@ -55,13 +55,11 @@ SOURCES = {
         '复审之后代码只要又改过，就**必再派一轮审增量**': '复审早于最后一次改代码，算要补',
         '机械检查：每次重做，对着最终版本': '机械检查早于最后一次改代码，算要补',
         '看改动：每次看这一轮的增量': '看改动早于最后一次改代码，算要补',
-        '额外审查：做过的，对增量再跑': '额外审查早于最后一次改代码，算要补',
         '小验收、大验收：按第 7 节「返工后的复测」判': '小验收、大验收早于最后一次改代码，只算留意',
         '验收通过后的返工不重跑整套冒烟': '小验收、大验收早于最后一次改代码，只算留意',
         '它引出的这一轮复审不计入第 ⑤ 条的轮次': '「减法复审没做」提醒里扣掉的轮数（extra）',
         '最后一张表里有 ❌ 的不报可合': '「某某没做」提醒，算要补',
         '走极简流程的在第一行写明依据': 'check_flow：走极简没写依据就拦',
-        '### 额外审查（可选，默认不做）': '缺行检查里放过「额外审查」',
     },
     'templates.md': {
         '减法复审没做的，复审 2 轮算「留意」，3 轮以上算「要补」；改需求引出的那一轮不算': '「减法复审没做」提醒的级别',
@@ -74,7 +72,7 @@ SOURCES = {
         '**能不能报可合只看最后一张表**': '完成时间、缺行和提醒只看最后一张表',
         '「要补」是流程缺了一步': 'MUST 这一级',
         '「留意」是可能没问题的': 'MAYBE 这一级',
-        '首行的复审轮数是派过的总轮数，返工轮数是发回实现者改了几轮': 'check_flow 和首行轮数对不上的提醒',
+        '首行的复审轮数是派过的总轮数，同一轮派了两个模型的算一轮；返工轮数是发回实现者改了几轮': 'check_flow 和首行轮数对不上的提醒',
         '由脚本从提交记录里取，同步 base 的合并不算': 'code_time 跳过合并提交',
         '每改一次加一张表': 'form --add 和改需求标题的检查',
         '项目自己要求的环节可以加行': '不认识的行不拦',
@@ -152,11 +150,11 @@ class Format(Case):
 
     def test_row_order(self):
         extra = '| 灰度观察 | ➖ | ➖ | 无 |\n'
-        review = '| 额外审查 | 06-10 14:00 | ✅ | 一轮，没有要改的 |\n'
+        review = '| 压力测试 | 06-10 14:00 | ✅ | 没有要改的 |\n'
         head, _, rest = draft().partition('| 调研')
         out = self.ok(head + extra + '| 调研' + rest + review)
         names = [x.split(' | ')[0][2:] for x in out.splitlines() if x.startswith('| ')][1:]
-        self.assertEqual(names, brief.ROWS + ['灰度观察'])
+        self.assertEqual(names, brief.ROWS + ['灰度观察', '压力测试'])
 
     def test_own_rows(self):
         self.ok(draft(灰度观察='➖ | ➖ | 不需要'))
@@ -170,8 +168,7 @@ class Format(Case):
     def test_unfilled_form(self):
         text = brief.join('## Foreman 简报', brief.FLOW_FORM, brief.blank(brief.ROWS, brief.HINTS))
         problems = run(text)[1]
-        self.assertEqual(sum('还没填' in p for p in problems), 9)
-        self.assertIn('删掉这一行', '\n'.join(problems))
+        self.assertEqual(sum('还没填' in p for p in problems), 8)
 
     def test_missing_brief(self):
         self.bad('只有正文', '没有「## Foreman 简报」')
@@ -449,7 +446,6 @@ class Cli(unittest.TestCase):
         added = out[len(kept):]
         self.assertTrue(added.startswith('\n### 06-12 18:00 改需求：蓝色 → 绿色\n\n最后一次改代码：<MM-DD HH:MM>\n'))
         self.assertIn('| 灰度观察 |', added)
-        self.assertNotIn('| 额外审查 |', added)
         self.assertTrue(added.endswith('\n\n署名\n'))
         code, _, err = self.run_cli('check', self.file(out), '--code-time', '06-12 18:00')
         self.assertEqual((code, err.count('还没填')), (1, 9))

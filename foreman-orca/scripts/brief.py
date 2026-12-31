@@ -22,18 +22,16 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 COLS = ['环节', '完成时间', '结果', '交代']
-EXTRA = '额外审查'
 # 规则 orchestrate.md 第 6 节开头「一个写码事项的顺序」：行名和先后
 HINTS = {  # 行名和顺序以这里为准；尖括号里的提示没换掉的，按没填算
     '调研': '', '实现': '谁做的', '机械检查': '看的是当前版本的 CI，还是自己重跑的', '看改动': '含越界核查',
-    '小验收': '过 N 项：…。没验成 M 项：…', '复审': '谁审的、几轮；medium 以上怎么处置的，含机器人的意见',
+    '小验收': '过 N 项：…。没验成 M 项：…', '复审': '谁审的、几轮；medium 以上怎么处置的，含机器人的意见；高风险只派了一个模型的，写为什么',
     '减法复审': '没派填 ➖，写为什么；派了的：说能做轻的做了没有',
-    EXTRA: '几轮；修了什么，其余为什么不算问题。没有要求的，删掉这一行',
     '大验收': '在真机或浏览器上走过整条流程才算 ✅；不属于四种情况填 ➖',
 }
 ROWS = list(HINTS)
-# 规则 templates.md「Foreman 简报」：「机械检查、看改动、小验收、复审、额外审查、大验收这几行」
-TIMED = {'机械检查', '看改动', '小验收', '复审', EXTRA, '大验收'}  # 要盖住最终版本的环节
+# 规则 templates.md「Foreman 简报」：「机械检查、看改动、小验收、复审、大验收这几行」
+TIMED = {'机械检查', '看改动', '小验收', '复审', '大验收'}  # 要盖住最终版本的环节
 # 规则 templates.md「Foreman 简报」：「要补」是流程缺了一步，「留意」是可能没问题的
 MUST, MAYBE = '要补', '留意'  # 提醒分两级：流程缺了一步的，可能没问题的
 ADVICE = {MUST: '补做后再跑一遍；不补的，报可合时告诉用户', MAYBE: '没问题就原样留着，不用改内容来消掉它'}
@@ -235,7 +233,7 @@ def check_row(where, row, now, bad):
         note = ''
     # 规则里没写，格式由本脚本定：每一行都填
     if not (when or mark or note):
-        return bad(where, '这一行还没填', '填上时间、结果和交代' + ('；项目规则和用户都没要求的，删掉这一行' if name == EXTRA else ''))
+        return bad(where, '这一行还没填', '填上时间、结果和交代')
     if not note:
         bad(where, '交代是空的', '用一两句写清做了什么、为什么不做，或漏了什么')
     # 规则 templates.md「Foreman 简报」：结果四选一
@@ -294,9 +292,9 @@ def check(text, code, suffix, now):
 
     last = tables[final]
     names = [r[0] for r in last.rows]
-    # 规则里没写，格式由本脚本定：缺了的行要补上；额外审查按 orchestrate.md 第 6 节是可选的，可以没有
+    # 规则里没写，格式由本脚本定：缺了的行要补上
     for name in ROWS:
-        if name not in names and name != EXTRA:
+        if name not in names:
             bad(at(final), '缺「%s」这一行' % name, '补上这一行，按实际情况填')
     # 规则里没写，格式由本脚本定：一个环节一行
     for name in sorted({n for n in names if names.count(n) > 1}):
@@ -316,7 +314,7 @@ def check(text, code, suffix, now):
         if not t or not t[2] and t[1].date() == code.date():
             facts.append((MAYBE, row[0] + '没写到分钟，核不了是否覆盖最终版本'))
         # 规则 templates.md「Foreman 简报」：早于「最后一次改代码」就是没覆盖最终版本；
-        # 规则 orchestrate.md 第 6 节「返工」：机械检查每次重做、看改动看增量、复审再派一轮、额外审查对增量再跑，早了就是要补
+        # 规则 orchestrate.md 第 6 节「返工」：机械检查每次重做、看改动看增量、复审再派一轮，早了就是要补
         elif t[1] < code:
             # 规则 orchestrate.md 第 7 节「返工后的复测分两档」：没改到看得见的地方，验收可以不重做，所以是留意
             level = MAYBE if row[0] in ('小验收', '大验收') else MUST
@@ -381,7 +379,7 @@ def form(a, now):
     if brief is None or not brief.tables:
         raise Usage('%s 里没有简报表' % a.file)
     had = [flat(r[0]) for r in brief.tables[-1].rows]
-    names = [n for n in ROWS if n != EXTRA or n in had] + [n for n in had if n not in ROWS]
+    names = ROWS + [n for n in had if n not in ROWS]
     title = '### %s 改需求：%s' % (now.strftime('%m-%d %H:%M'), change)
     return join(brief.body, title, '最后一次改代码：<MM-DD HH:MM>',
                 blank(names, dict.fromkeys(names, '不用重走的填 ➖，写为什么')), brief.tail), []
