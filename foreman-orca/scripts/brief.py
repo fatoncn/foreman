@@ -37,7 +37,7 @@ MUST, MAYBE = '要补', '留意'  # 提醒分两级：流程缺了一步的，�
 ADVICE = {MUST: '补做后再跑一遍；不补的，报可合时告诉用户', MAYBE: '没问题就原样留着，不用改内容来消掉它'}
 # 规则 templates.md「Foreman 简报」：结果四选一
 MARKS = DONE, PART, SKIP, TODO = '✅', '⚠️', '➖', '❌'
-FLOW_FORM = '流程：<完整 | 极简（依据：…）>　复审：<N> 轮　返工：<N> 轮'
+FLOW_FORM = '流程：<完整 | 极简（依据：…）>　风险：<低 | 中 | 高（依据：…）>　复审：<N 轮 | 高风险写 N 轮（第 1 轮 N 个模型）>　返工：<N> 轮'
 
 HEAD = re.compile(r'##\s+Foreman\s*简报\s*$')
 NOTE = '> 脚本提醒（%s）：%s'
@@ -45,7 +45,8 @@ MADE = re.compile(r'> 脚本提醒（(?:要补|留意)）：')  # 脚本自己�
 MARK = re.compile(r'\s*<!--\s*foreman-brief\b.*-->\s*$')
 CODE = re.compile(r'\s*最后一次改代码\s*[:：]\s*(.*?)\s*$')
 FLOW = re.compile(r'\s*流程\s*[:：]\s*(?:完整|极简\s*[(（]\s*(?:依据\s*[:：]\s*)?(?P<why>.*?)\s*[)）])[\s,，;；]*'
-                  r'复审\s*[:：]\s*(?P<n>\d+)\s*轮?[\s,，;；]*返工\s*[:：]\s*(?P<m>\d+)\s*轮?\s*(?:[(（](?P<note>.*)[)）])?\s*')
+                  r'风险\s*[:：]\s*(?P<risk>[低中高])\s*(?:[(（]\s*(?:依据\s*[:：]\s*)?(?P<basis>.*?)\s*[)）])?[\s,，;；]*'
+                  r'复审\s*[:：]\s*(?P<n>\d+)\s*轮?\s*(?:[(（]\s*第\s*1\s*轮\s*(?P<models>[1-9]\d*)\s*个模型\s*[)）])?[\s,，;；]*返工\s*[:：]\s*(?P<m>\d+)\s*轮?\s*(?:[(（](?P<note>.*)[)）])?\s*')
 CHANGE = re.compile(r'###\s*(.+?)\s*改需求\s*[:：]\s*(.*?)\s*$')
 TIME = re.compile(r'(?:\d{4}[-/])?(\d{1,2})[-/](\d{1,2})(?:\s+(\d{1,2}):(\d\d))?')
 Table = namedtuple('Table', 'before header rows')   # before：上一张表之后、这张表之前的文字行
@@ -210,20 +211,24 @@ def join(*parts):
 # ---------- 查格式、出提醒 ----------
 
 def check_flow(lines, bad):
-    """从第一张表前面的文字里取走首行，返回 (规整后的首行, 复审轮数)；没按格式写的返回 ('', None)。"""
+    """从第一张表前面的文字里取走首行，返回 (规整后的首行, 复审轮数, 高风险第 1 轮只派了一个模型)；没按格式写的返回 ('', None, False)。"""
     line = next((x for x in lines if re.match(r'\s*流程\s*[:：]', x)), '')
     if line:
         lines.remove(line)
     m = FLOW.fullmatch(line)
     # 规则 orchestrate.md 第 7 节「报可合时把 Foreman 简报写进 PR 描述」：走极简流程的在第一行写明依据
     # 规则 templates.md「Foreman 简报」：首行的复审轮数是派过的总轮数，返工轮数是发回实现者改了几轮；其余写法由本脚本定
-    if not m or m.group('why') is not None and not bare(m.group('why')):
+    # 规则 templates.md「Foreman 简报」：首行的风险写低、中、高；高的写依据，并写第 1 轮派了几个模型。没派过复审的不用写几个模型，由本脚本定
+    why, risk, basis, n, models, back, note = m.group('why', 'risk', 'basis', 'n', 'models', 'm', 'note') if m else [None] * 7
+    if (not m or any(x is not None and not bare(x) for x in (why, basis))
+            or risk == '高' and (basis is None or int(n) and not models)):
         bad('首行', '写的是「%s」' % line.strip() if line else '没有「流程：」这一行', '照这个写：%s。流程只有这两种，走极简要写依据；'
-            '复审没派写 0；返工的说明放进后面的括号' % FLOW_FORM)
-        return '', None
-    why, n, back, note = m.group('why', 'n', 'm', 'note')
+            '风险必填，高的要写依据和第 1 轮派了几个模型；复审没派写 0；返工的说明放进后面的括号' % FLOW_FORM)
+        return '', None, False
     kind = '完整' if why is None else '极简（依据：%s）' % why
-    return '流程：%s　复审：%d 轮　返工：%d 轮%s' % (kind, int(n), int(back), '（%s）' % note if note else ''), int(n)
+    return '流程：%s　风险：%s%s　复审：%d 轮%s　返工：%d 轮%s' % (
+        kind, risk, '（依据：%s）' % basis if basis else '', int(n), '（第 1 轮 %d 个模型）' % int(models) if models else '',
+        int(back), '（%s）' % note if note else ''), int(n), risk == '高' and models is not None and int(models) == 1
 
 
 def check_row(where, row, now, bad):
@@ -271,7 +276,7 @@ def check(text, code, suffix, now):
         table = '最后一张表' if i == final else '第 %d 张表' % (i + 1)
         return table + ('「%s」行' % row if row else '')
 
-    flow, rounds = check_flow(tables[0].before, bad)
+    flow, rounds, alone = check_flow(tables[0].before, bad)
 
     for i, t in enumerate(tables):  # 列数和结果符号每张表都查
         # 规则里没写，格式由本脚本定：四列；旧表只查列数，最后一张列名也要对
@@ -330,6 +335,9 @@ def check(text, code, suffix, now):
     if rounds and rounds - extra >= 2 and not any(m in (DONE, PART) for _, m in marks('减法复审')):
         aside = '（其中改需求引出的 %d 轮不算）' % extra if extra else ''
         facts.append((MUST if rounds - extra >= 3 else MAYBE, '复审 %d 轮%s，减法复审没做' % (rounds, aside)))
+    # 规则 orchestrate.md 第 6 节「高风险的事项」：第 1 轮默认派两个模型，只派一个的写理由，所以是留意
+    if alone:
+        facts.append((MAYBE, '高风险，第 1 轮复审只派了 1 个模型'))
     # 规则 templates.md「Foreman 简报」：首行的复审轮数是派过的总轮数，和复审行要对得上
     if rounds == 0 and any(m == DONE for _, m in reviews):
         facts.append((MUST, '首行写复审 0 轮，表里的复审填了 ✅'))
